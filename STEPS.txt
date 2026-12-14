@@ -8,17 +8,10 @@ STEPS TO DEPLOY THIS TEMPLATE FOR A NEW CLIENT
 2. Copy environment template:
    cp .env.example .env
 
-3. Fill in .env values:
-   - VITE_STORE_NAME=Client Store Name
-   - VITE_STORAGE_PREFIX=clientstore   (unique per client)
-   - VITE_APP_ORIGIN=https://clientdomain.com
-   - VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID,
-     VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID,
-     VITE_FIREBASE_APP_ID, VITE_FIREBASE_MEASUREMENT_ID
-     (from your new Firebase project: console.firebase.google.com)
-   - APP_ORIGIN, STORE_NAME, FIREBASE_PROJECT_ID, WHATSAPP_VERIFY_TOKEN
+3. Fill in .env values (see VARIABLE REFERENCE below).
 
-4. Create a new Firebase project for the client and enable Firestore.
+4. Create a new Firebase project for the client and enable Firestore:
+   https://console.firebase.google.com -> Add project -> Firestore Database -> Create database
 
 5. Install and test locally:
    npm install
@@ -33,5 +26,84 @@ STEPS TO DEPLOY THIS TEMPLATE FOR A NEW CLIENT
    - Shipping rates and thresholds
 
 8. No code changes needed. Only environment variables and admin settings.
+
+
+VARIABLE REFERENCE (what to fill and where to get it)
+====================================================
+
+VITE_STORE_NAME
+  Value: Display name of the store, e.g. "ABC Store"
+  Where: You choose it.
+
+VITE_STORAGE_PREFIX
+  Value: Unique short key per client, e.g. "abcstore" (lowercase, no spaces)
+  Where: You choose it. Keeps localStorage/Firestore collections separate per client.
+
+VITE_APP_ORIGIN
+  Value: Full public URL of the deployed site, e.g. https://abcstore.com
+  Where: Your hosting domain (Vercel/Netlify/custom).
+
+VITE_FIREBASE_API_KEY  (also FIREBASE_WEB_API_KEY)
+  Value: Web API key of your Firebase project
+  Where: Firebase Console -> Project Settings -> General -> Your apps -> Web app -> apiKey
+  Link: https://console.firebase.google.com
+
+VITE_FIREBASE_AUTH_DOMAIN
+  Value: e.g. yourproject.firebaseapp.com
+  Where: Firebase Console -> Project Settings -> General -> authDomain
+
+VITE_FIREBASE_PROJECT_ID  (also FIREBASE_PROJECT_ID)
+  Value: Firebase project id, e.g. abcstore-prod
+  Where: Firebase Console -> Project Settings -> General -> projectId
+
+VITE_FIREBASE_STORAGE_BUCKET
+  Value: e.g. yourproject.firebasestorage.app
+  Where: Firebase Console -> Project Settings -> General -> storageBucket
+
+VITE_FIREBASE_MESSAGING_SENDER_ID
+  Value: Numeric sender id
+  Where: Firebase Console -> Project Settings -> Cloud Messaging
+
+VITE_FIREBASE_APP_ID
+  Value: Web app id, e.g. 1:...:web:...
+  Where: Firebase Console -> Project Settings -> General -> Your apps
+
+VITE_FIREBASE_MEASUREMENT_ID
+  Value: G-XXXXXXXXXX (optional, for Analytics)
+  Where: Firebase Console -> Project Settings -> General -> Your apps
+
+APP_ORIGIN
+  Value: Same as VITE_APP_ORIGIN (server-side)
+  Where: Your hosting domain.
+
+STORE_NAME
+  Value: Same as VITE_STORE_NAME (server-side, used in emails/WhatsApp)
+  Where: You choose it.
+
+FIREBASE_PROJECT_ID
+  Value: Same as VITE_FIREBASE_PROJECT_ID
+  Where: Firebase Console -> Project Settings -> General -> projectId
+
+WHATSAPP_PHONE_NUMBER_ID
+  Value: WhatsApp Business phone number ID
+  Where: Meta Developer Console -> WhatsApp -> API Setup -> Phone number ID
+  Link: https://developers.facebook.com/apps
+
+MAIL_FROM
+  Value: Sender email address, e.g. orders@abcstore.com
+  Where: Your verified domain in Resend (or your email provider).
+
+RESEND_API_KEY
+  Value: API key for sending transactional emails
+  Where: Resend dashboard -> API Keys
+  Link: https://resend.com/api-keys
+
+MERCHANT_EMAIL
+  Value: Admin/merchant email to receive order notifications
+  Where: You choose it (your business email).
+
+WHATSAPP_VERIFY_TOKEN
+  Value: A secret string you create for webhook verification
+  Where: You choose it; must match the value set in Meta webhook config.
 "filePath">
 C:\Users\prince\OneDrive\Desktop\backupecoomerce\laxmiclothhouse-store\STEPS.txt
