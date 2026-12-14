@@ -32,18 +32,18 @@ export function DataProvider({ children }) {
   // (e.g. switching payment mode in Admin should apply to the checkout tab instantly).
   useEffect(() => {
     const onStorage = (e) => {
-      if (e.key === 'houselaxmicloth_settings') setSettings(db.getSettings());
-      else if (e.key === 'houselaxmicloth_products') setProducts(db.getProducts());
-      else if (e.key === 'houselaxmicloth_orders') setOrders(db.getOrders());
-      else if (e.key === 'houselaxmicloth_reviews') setReviews(db.getReviews());
-      else if (e.key === 'houselaxmicloth_messages') setMessages(db.getMessages());
-      else if (e.key === 'houselaxmicloth_coupons') setCoupons(db.getCoupons());
-      else if (e.key === 'houselaxmicloth_payments') setPayments(db.getPayments());
-      else if (e.key === 'houselaxmicloth_sales') setSales((() => { const rows = db.getSales(); return Array.isArray(rows) ? rows.filter((s) => s && s.id && (s.name || s.value != null)) : []; })());
-      else if (e.key === 'houselaxmicloth_alerts') setAlerts(db.getAlerts());
-      else if (e.key === 'houselaxmicloth_pdfs') setPdfs(db.getPdfs());
-      else if (e.key === 'houselaxmicloth_notifications') setNotifications(db.getNotifications());
-      else if (e.key === 'houselaxmicloth_users') setUsers(db.getUsers());
+      if (e.key === 'store_settings') setSettings(db.getSettings());
+      else if (e.key === 'store_products') setProducts(db.getProducts());
+      else if (e.key === 'store_orders') setOrders(db.getOrders());
+      else if (e.key === 'store_reviews') setReviews(db.getReviews());
+      else if (e.key === 'store_messages') setMessages(db.getMessages());
+      else if (e.key === 'store_coupons') setCoupons(db.getCoupons());
+      else if (e.key === 'store_payments') setPayments(db.getPayments());
+      else if (e.key === 'store_sales') setSales((() => { const rows = db.getSales(); return Array.isArray(rows) ? rows.filter((s) => s && s.id && (s.name || s.value != null)) : []; })());
+      else if (e.key === 'store_alerts') setAlerts(db.getAlerts());
+      else if (e.key === 'store_pdfs') setPdfs(db.getPdfs());
+      else if (e.key === 'store_notifications') setNotifications(db.getNotifications());
+      else if (e.key === 'store_users') setUsers(db.getUsers());
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -51,18 +51,18 @@ export function DataProvider({ children }) {
 
   // Sync across devices via Firestore
   useEffect(() => {
-    const unsubProducts = listenFromFirestore('houselaxmicloth_products', setProducts);
-    const unsubOrders = listenFromFirestore('houselaxmicloth_orders', setOrders);
-    const unsubSettings = listenFromFirestore('houselaxmicloth_settings', setSettings);
-    const unsubReviews = listenFromFirestore('houselaxmicloth_reviews', setReviews);
-    const unsubMessages = listenFromFirestore('houselaxmicloth_messages', setMessages);
-    const unsubCoupons = listenFromFirestore('houselaxmicloth_coupons', setCoupons);
-    const unsubPayments = listenFromFirestore('houselaxmicloth_payments', setPayments);
-    const unsubSales = listenFromFirestore('houselaxmicloth_sales', (d) => setSales(Array.isArray(d) ? d.filter((s) => s && s.id && (s.name || s.value != null)) : []));
-    const unsubAlerts = listenFromFirestore('houselaxmicloth_alerts', setAlerts);
-    const unsubUsers = listenFromFirestore('houselaxmicloth_users', setUsers);
-    const unsubPdfs = listenFromFirestore('houselaxmicloth_pdfs', setPdfs);
-    const unsubNotifications = listenFromFirestore('houselaxmicloth_notifications', setNotifications);
+    const unsubProducts = listenFromFirestore('store_products', setProducts);
+    const unsubOrders = listenFromFirestore('store_orders', setOrders);
+    const unsubSettings = listenFromFirestore('store_settings', setSettings);
+    const unsubReviews = listenFromFirestore('store_reviews', setReviews);
+    const unsubMessages = listenFromFirestore('store_messages', setMessages);
+    const unsubCoupons = listenFromFirestore('store_coupons', setCoupons);
+    const unsubPayments = listenFromFirestore('store_payments', setPayments);
+    const unsubSales = listenFromFirestore('store_sales', (d) => setSales(Array.isArray(d) ? d.filter((s) => s && s.id && (s.name || s.value != null)) : []));
+    const unsubAlerts = listenFromFirestore('store_alerts', setAlerts);
+    const unsubUsers = listenFromFirestore('store_users', setUsers);
+    const unsubPdfs = listenFromFirestore('store_pdfs', setPdfs);
+    const unsubNotifications = listenFromFirestore('store_notifications', setNotifications);
 
     return () => {
       unsubProducts();
@@ -185,7 +185,7 @@ export function DataProvider({ children }) {
     // 3) their wishlist
     let wishlistRemoved = false;
     try {
-      const wKey = 'houselaxmicloth_wishlist_' + (uid || email);
+      const wKey = 'store_wishlist_' + (uid || email);
       if (uid && localStorage.getItem(wKey) !== null) {
         localStorage.removeItem(wKey);
         wishlistRemoved = true;

@@ -369,16 +369,16 @@ export default function Admin() {
   const [autoOpened, setAutoOpened] = useState(false);
   const [variantDrafts, setVariantDrafts] = useState({});
   const [extraCats, setExtraCats] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('laxmiclothhouse_extra_cats') || '[]'); } catch { return []; }
+    try { return JSON.parse(localStorage.getItem('store_extra_cats') || '[]'); } catch { return []; }
   });
   const [deletedCats, setDeletedCats] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('laxmiclothhouse_deleted_cats') || '[]'); } catch { return []; }
+    try { return JSON.parse(localStorage.getItem('store_deleted_cats') || '[]'); } catch { return []; }
   });
   useEffect(() => {
-    try { localStorage.setItem('laxmiclothhouse_extra_cats', JSON.stringify(extraCats)); } catch {}
+    try { localStorage.setItem('store_extra_cats', JSON.stringify(extraCats)); } catch {}
   }, [extraCats]);
   useEffect(() => {
-    try { localStorage.setItem('laxmiclothhouse_deleted_cats', JSON.stringify(deletedCats)); } catch {}
+    try { localStorage.setItem('store_deleted_cats', JSON.stringify(deletedCats)); } catch {}
   }, [deletedCats]);
   const categories = useMemo(() => {
     const base = ['Suits', 'Ethnic', 'Lehenga', 'Saree', 'Daily Wear'];
@@ -1403,7 +1403,7 @@ export default function Admin() {
            <form onSubmit={saveSettings} className="form settings-form">
              <div className="grid2">
                <label>Pickup name
-                 <input value={s.pickupName || ''} onChange={setSField('pickupName')} placeholder="LAXMI CLOTH HOUSE" />
+                 <input value={s.pickupName || ''} onChange={setSField('pickupName')} placeholder="YOUR STORE NAME" />
                </label>
                <label>Pickup phone
                  <input value={s.pickupPhone || ''} onChange={setSField('pickupPhone')} placeholder="9876543210" />

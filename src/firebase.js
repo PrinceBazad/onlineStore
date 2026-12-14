@@ -4,13 +4,13 @@ import { getFirestore, doc, getDoc, setDoc, onSnapshot, runTransaction } from 'f
 // Firebase configuration - Replace with your own Firebase project credentials
 // Get these from: https://console.firebase.google.com → Project Settings → General → Your apps
 const firebaseConfig = {
-  apiKey: "AIzaSyBq2vkuVE8HjCAwZjaP9WG_OkMZ6L8c-VQ",
-  authDomain: "laxmiclothhouse-store.firebaseapp.com",
-  projectId: "laxmiclothhouse-store",
-  storageBucket: "laxmiclothhouse-store.firebasestorage.app",
-  messagingSenderId: "743100785287",
-  appId: "1:743100785287:web:a0cf377a9f9c20dda70e22",
-  measurementId: "G-4P5Z648LPH"
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
 let app = null;

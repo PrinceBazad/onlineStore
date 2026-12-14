@@ -4,7 +4,7 @@ import { useData } from '../context/DataContext.jsx';
 
 export default function Policies() {
   const { settings } = useData();
-  const name = (settings.storeName || 'Laxmiclothhouse').trim();
+  const name = (settings.storeName || 'My Store').trim();
   const updated = new Date().toLocaleDateString('en-IN', {
     day: 'numeric',
     month: 'long',

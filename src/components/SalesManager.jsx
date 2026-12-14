@@ -123,7 +123,7 @@ export default function SalesManager({ sales, products, addSale, updateSale, del
   const [saleDelMode, setSaleDelMode] = useState(false);
   const cats = Array.from(new Set(['Suits', 'Ethnic', 'Lehenga', 'Saree', 'Daily Wear', ...(products || []).map((p) => p?.category).filter(Boolean)]));
   let deletedCats = [];
-  try { deletedCats = JSON.parse(localStorage.getItem('laxmiclothhouse_deleted_cats') || '[]'); } catch {}
+  try { deletedCats = JSON.parse(localStorage.getItem('store_deleted_cats') || '[]'); } catch {}
   const filteredCats = cats.filter((c) => !deletedCats.includes(c));
 
   const notifyCustomers = async (sale, ask = true) => {

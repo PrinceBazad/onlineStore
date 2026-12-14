@@ -3,8 +3,8 @@ import { useData } from '../context/DataContext.jsx';
 
 export default function Privacy() {
   const { settings } = useData();
-  const name = (settings.storeName || 'Laxmiclothhouse').trim();
-  const email = settings.contactEmail || 'support@laxmiclothhouse.com';
+const name = (settings.storeName || 'My Store').trim();
+const email = settings.contactEmail || 'support@example.com';
   const phone = settings.contactPhone || '+91 85699 27004';
   const address =
     settings.contactAddress ||

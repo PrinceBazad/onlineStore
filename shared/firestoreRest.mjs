@@ -9,7 +9,7 @@
 // succeed if Firestore rules allow them — failures degrade gracefully.
 // ─────────────────────────────────────────────────────────────
 
-const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'laxmiclothhouse-store';
+const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || '';
 const API_KEY = process.env.FIREBASE_WEB_API_KEY || 'AIzaSyBq2vkuVE8HjCAwZjaP9WG_OkMZ6L8c-VQ';
 const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
 

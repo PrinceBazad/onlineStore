@@ -12,7 +12,7 @@ import crypto from 'crypto';
 import { sendWhatsApp } from '../shared/whatsapp.mjs';
 
 const VERIFY_TOKEN = String(
-  process.env.WHATSAPP_VERIFY_TOKEN || 'laxmi-wa-verify-7X9k2Q8m'
+  process.env.WHATSAPP_VERIFY_TOKEN || 'wa-verify-token'
 ).trim();
 const APP_SECRET = String(process.env.WHATSAPP_APP_SECRET || '').trim();
 

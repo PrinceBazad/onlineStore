@@ -6,22 +6,24 @@
 
 import { initFirebase, isFirebaseReady, firestoreSet, firestoreGet, firestoreListen, firestoreAppendArray, firestoreUpsertArray } from './firebase.js';
 
+const PREFIX = import.meta.env.VITE_STORAGE_PREFIX || 'store';
+
 const KEYS = {
-  users: 'houselaxmicloth_users',
-  products: 'houselaxmicloth_products',
-  orders: 'houselaxmicloth_orders',
-  session: 'houselaxmicloth_session',
-  cart: 'houselaxmicloth_cart',
-  settings: 'houselaxmicloth_settings',
-  wishlist: 'houselaxmicloth_wishlist',
-  reviews: 'houselaxmicloth_reviews',
-  messages: 'houselaxmicloth_messages',
-  coupons: 'houselaxmicloth_coupons',
-  payments: 'houselaxmicloth_payments',
-  sales: 'houselaxmicloth_sales',
-  alerts: 'houselaxmicloth_alerts',
-  pdfs: 'houselaxmicloth_pdfs',
-  notifications: 'houselaxmicloth_notifications',
+  users: `${PREFIX}_users`,
+  products: `${PREFIX}_products`,
+  orders: `${PREFIX}_orders`,
+  session: `${PREFIX}_session`,
+  cart: `${PREFIX}_cart`,
+  settings: `${PREFIX}_settings`,
+  wishlist: `${PREFIX}_wishlist`,
+  reviews: `${PREFIX}_reviews`,
+  messages: `${PREFIX}_messages`,
+  coupons: `${PREFIX}_coupons`,
+  payments: `${PREFIX}_payments`,
+  sales: `${PREFIX}_sales`,
+  alerts: `${PREFIX}_alerts`,
+  pdfs: `${PREFIX}_pdfs`,
+  notifications: `${PREFIX}_notifications`,
 };
 
 // Initialize Firebase (non-blocking)
@@ -30,7 +32,7 @@ initFirebase();
 // Sync helpers - write to Firestore when localStorage changes
 function syncToFirestore(key, data, opts = {}) {
   if (!isFirebaseReady()) return;
-  const collection = key.replace('houselaxmicloth_', '');
+  const collection = key.replace(`${PREFIX}_`, '');
   // Orders embed cart-item images, which for uploaded products are large
   // base64 data URLs. A whole orders document carrying several of those can
   // exceed Firestore's 1 MiB document limit, making setDoc fail silently —
@@ -72,7 +74,7 @@ function unionById(newItems, existing) {
 // Listen for Firestore changes and update localStorage
 export function listenFromFirestore(key, callback) {
   if (!isFirebaseReady()) return () => {};
-  const collection = key.replace('houselaxmicloth_', '');
+  const collection = key.replace(`${PREFIX}_`, '');
   return firestoreListen('store', collection, (docData) => {
     if (docData && docData.data) {
       localStorage.setItem(key, JSON.stringify(docData.data));
@@ -154,7 +156,7 @@ function seedUsers() {
     {
       id: 'U-admin',
       name: 'Store Admin',
-      email: 'admin@laxmiclothhouse.com',
+      email: 'admin@example.com',
       // password stored plainly for demo purposes (hint only)
       password: 'admin123',
       role: 'admin',
@@ -164,7 +166,7 @@ function seedUsers() {
 
 // ---- Default site settings ---------------------------------
 const DEFAULT_SETTINGS = {
-  storeName: 'Laxmiclothhouse Suit Collection',
+  storeName: 'My Store',
      logoUrl: null,
    logoWidth: 40,
    logoLetter: 'B',
@@ -174,7 +176,7 @@ const DEFAULT_SETTINGS = {
   heroSubheading:
     'Heavy 3D work, rich zari, finest fabrics — made for your special days.',
   contactPhone: '+91 98765 43210',
-  contactEmail: 'support@laxmiclothhouse.com',
+  contactEmail: 'support@example.com',
   contactAddress:
     'Najafgarh Road, Near Balour More, Opp. Sector 9, Bahadurgarh — 124507',
   storePincode: '124507',
