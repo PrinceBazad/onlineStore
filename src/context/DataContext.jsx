@@ -631,21 +631,23 @@ export function DataProvider({ children }) {
       refundStatus: baseRefund.refundStatus || 'none',
       ...baseRefund,
     };
-    const next = orders.map((o) =>
-      o.id === orderId
-        ? {
-            ...o,
-            status: 'cancelled',
-            refundInfo: mergedRefund,
-            statusHistory: [
-              ...(o.statusHistory || []),
-              { status: 'cancelled', label: 'Cancelled by customer', at: new Date().toISOString() },
-            ],
-          }
-        : o
-    );
-    setOrders(next);
-    db.saveOrders(next);
+    setOrders((prev) => {
+      const next = prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              status: 'cancelled',
+              refundInfo: mergedRefund,
+              statusHistory: [
+                ...(o.statusHistory || []),
+                { status: 'cancelled', label: 'Cancelled by customer', at: new Date().toISOString() },
+              ],
+            }
+          : o
+      );
+      db.saveOrders(next);
+      return next;
+    });
   };
 
   const updateOrderStatus = (id, status, label, opts = {}) => {
@@ -657,24 +659,24 @@ export function DataProvider({ children }) {
           role: opts.by.role || 'staff',
         }
       : null;
-    // Find the order first to get prevStatus and build changed
-    const prevOrder = orders.find((o) => o.id === id);
-    if (!prevOrder) return;
-    const prevStatus = prevOrder.status;
-    const changed = {
-      ...prevOrder,
+    const stored = db.getOrders().find((o) => o.id === id) || orders.find((o) => o.id === id);
+    if (!stored) return;
+    const prevStatus = stored.status;
+    const buildChanged = (base) => ({
+      ...base,
       status,
-      refundInfo: opts.refundInfo !== undefined ? opts.refundInfo : prevOrder.refundInfo,
-      trackingNo: opts.trackingNo !== undefined ? opts.trackingNo : prevOrder.trackingNo,
-      courier: opts.courier !== undefined ? opts.courier : prevOrder.courier,
+      refundInfo: opts.refundInfo !== undefined ? opts.refundInfo : base.refundInfo,
+      trackingNo: opts.trackingNo !== undefined ? opts.trackingNo : base.trackingNo,
+      courier: opts.courier !== undefined ? opts.courier : base.courier,
       statusHistory: [
-        ...(prevOrder.statusHistory || []),
+        ...(base.statusHistory || []),
         { status, label: label || status, by, note: opts.note || '', at },
       ],
-    };
+    });
+    const changed = buildChanged(stored);
 
     setOrders((prev) => {
-      const next = prev.map((o) => (o.id === id ? changed : o));
+      const next = prev.map((o) => (o.id === id ? buildChanged(o) : o));
       db.saveOrders(next);
       return next;
     });
@@ -741,11 +743,13 @@ export function DataProvider({ children }) {
       note: String(note).trim(),
       at: new Date().toISOString(),
     };
-    const next = orders.map((o) =>
-      o.id === orderId ? { ...o, notes: [...(o.notes || []), entry] } : o
-    );
-    setOrders(next);
-    db.saveOrders(next);
+    setOrders((prev) => {
+      const next = prev.map((o) =>
+        o.id === orderId ? { ...o, notes: [...(o.notes || []), entry] } : o
+      );
+      db.saveOrders(next);
+      return next;
+    });
   };
 
   // Merge Delhivery courier data (scans/status/label) into an order
@@ -771,19 +775,21 @@ export function DataProvider({ children }) {
   };
 
 const resolveRefund = (orderId, patch = {}) => {
-    const next = orders.map((o) => {
-      if (o.id !== orderId) return o;
-      const merged = {
-        ...(o.refundInfo || {}),
-        ...patch,
-        refundStatus: 'refunded',
-        gatewayStatus: patch.gatewayStatus || o.refundInfo?.gatewayStatus || 'processed',
-        refundedAt: patch.refundedAt || o.refundInfo?.refundedAt || new Date().toISOString(),
-      };
-      return { ...o, refundInfo: merged };
+    setOrders((prev) => {
+      const next = prev.map((o) => {
+        if (o.id !== orderId) return o;
+        const merged = {
+          ...(o.refundInfo || {}),
+          ...patch,
+          refundStatus: 'refunded',
+          gatewayStatus: patch.gatewayStatus || o.refundInfo?.gatewayStatus || 'processed',
+          refundedAt: patch.refundedAt || o.refundInfo?.refundedAt || new Date().toISOString(),
+        };
+        return { ...o, refundInfo: merged };
+      });
+      db.saveOrders(next);
+      return next;
     });
-    setOrders(next);
-    db.saveOrders(next);
   };
 
   // Attach a refund record to an order (used by the admin "Refund" action and
@@ -806,9 +812,11 @@ const resolveRefund = (orderId, patch = {}) => {
     }
 
     // refunding / failed / none: attach the refund record without changing status.
-    const next = orders.map((o) => (o.id === orderId ? { ...o, refundInfo: merged } : o));
-    setOrders(next);
-    db.saveOrders(next);
+    setOrders((prev) => {
+      const next = prev.map((o) => (o.id === orderId ? { ...o, refundInfo: merged } : o));
+      db.saveOrders(next);
+      return next;
+    });
   };
 
   // ----- selective delete (admin Delete records) -----
@@ -818,8 +826,14 @@ const resolveRefund = (orderId, patch = {}) => {
     const idSet = new Set((ids || []).map(String));
     const pick = (list) => list.filter((x) => !idSet.has(String(x.id)));
     let removed = 0;
-    if (kind === 'orders') { const n = pick(orders); removed = orders.length - n.length; setOrders(n); db.saveOrders(n); }
-    else if (kind === 'payments') { const n = pick(payments); removed = payments.length - n.length; setPayments(n); db.savePayments(n); }
+    if (kind === 'orders') {
+      const n = pick(orders); removed = orders.length - n.length;
+      setOrders((prev) => { const next = pick(prev); db.saveOrders(next, { exact: true }); return next; });
+    }
+    else if (kind === 'payments') {
+      const n = pick(payments); removed = payments.length - n.length;
+      setPayments((prev) => { const next = pick(prev); db.savePayments(next, { exact: true }); return next; });
+    }
     else if (kind === 'sales') { const n = pick(sales); removed = sales.length - n.length; setSales(n); db.saveSales(n); }
     else if (kind === 'coupons') { const n = pick(coupons); removed = coupons.length - n.length; setCoupons(n); db.saveCoupons(n); }
     else if (kind === 'reviews') { const n = pick(reviews); removed = reviews.length - n.length; setReviews(n); db.saveReviews(n); }

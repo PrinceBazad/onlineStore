@@ -120,26 +120,49 @@ export async function listUserDocs(idToken = '') {
 
 /** Patch the orders document with a new array. Returns { ok, written } . */
 export async function patchOrdersDoc(data) {
-  try {
-    const mask = ['data', 'updatedAt']
-      .map((f) => `updateMask.fieldPaths=${f}`)
-      .join('&');
-    const res = await fetch(`${BASE}/store/orders?key=${API_KEY}&${mask}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fields: {
-          data: encode(data),
-          updatedAt: { integerValue: String(Date.now()) },
-        },
-      }),
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      return { ok: false, written: false, error: `Firestore write failed (HTTP ${res.status}) ${body.slice(0, 200)}` };
+  const incoming = Array.isArray(data) ? data : [];
+  let lastError = 'Firestore write failed';
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    let merged = incoming;
+    let precondition = '';
+    const fresh = await getOrdersDoc();
+    if (fresh.ok) {
+      const freshOrders = Array.isArray(fresh.data) ? fresh.data : [];
+      if (freshOrders.length) {
+        const incomingIds = new Set(
+          incoming.filter((i) => i && i.id != null).map((i) => String(i.id))
+        );
+        const freshOnly = freshOrders.filter(
+          (o) => o && o.id != null && !incomingIds.has(String(o.id))
+        );
+        merged = [...incoming, ...freshOnly];
+      }
+      if (fresh.updateTime) {
+        precondition = `&currentDocument.updateTime=${encodeURIComponent(fresh.updateTime)}`;
+      }
     }
-    return { ok: true, written: true };
-  } catch (err) {
-    return { ok: false, written: false, error: err.message };
+    try {
+      const mask = ['data', 'updatedAt']
+        .map((f) => `updateMask.fieldPaths=${f}`)
+        .join('&');
+      const res = await fetch(`${BASE}/store/orders?key=${API_KEY}&${mask}${precondition}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fields: {
+            data: encode(merged),
+            updatedAt: { integerValue: String(Date.now()) },
+          },
+        }),
+      });
+      if (res.ok) return { ok: true, written: true };
+      const body = await res.text().catch(() => '');
+      lastError = `Firestore write failed (HTTP ${res.status}) ${body.slice(0, 200)}`;
+      if (res.status !== 409 && !/FAILED_PRECONDITION|failed-precondition|precondition/i.test(body)) break;
+    } catch (err) {
+      lastError = err.message;
+      break;
+    }
   }
+  return { ok: false, written: false, error: lastError };
 }

@@ -4,7 +4,7 @@
 // Syncs to Firebase Firestore for cross-device consistency.
 // ─────────────────────────────────────────────────────────────
 
-import { initFirebase, isFirebaseReady, firestoreSet, firestoreGet, firestoreListen, firestoreAppendArray } from './firebase.js';
+import { initFirebase, isFirebaseReady, firestoreSet, firestoreGet, firestoreListen, firestoreAppendArray, firestoreUpsertArray } from './firebase.js';
 
 const KEYS = {
   users: 'houselaxmicloth_users',
@@ -28,7 +28,7 @@ const KEYS = {
 initFirebase();
 
 // Sync helpers - write to Firestore when localStorage changes
-function syncToFirestore(key, data) {
+function syncToFirestore(key, data, opts = {}) {
   if (!isFirebaseReady()) return;
   const collection = key.replace('houselaxmicloth_', '');
   // Orders embed cart-item images, which for uploaded products are large
@@ -38,6 +38,11 @@ function syncToFirestore(key, data) {
   // log (tiny entries) syncs fine. Strip embedded images from the synced copy
   // only; localStorage keeps them, and UIs fall back to the product image.
   const payload = key === KEYS.orders ? stripOrderImages(data) : data;
+  const isArrayLog = key === KEYS.orders || key === KEYS.payments;
+  if (isArrayLog && !opts.exact && Array.isArray(data) && data.length) {
+    firestoreUpsertArray('store', collection, payload).catch(() => {});
+    return;
+  }
   firestoreSet('store', collection, { data: payload, updatedAt: Date.now() });
 }
 
@@ -241,7 +246,11 @@ export const db = {
   getOrders() {
     return read(KEYS.orders, []);
   },
-  saveOrders(o) {
+  saveOrders(o, opts) {
+    write(KEYS.orders, o);
+    syncToFirestore(KEYS.orders, o, opts);
+  },
+  upsertOrders(o) {
     write(KEYS.orders, o);
     syncToFirestore(KEYS.orders, o);
   },
@@ -258,7 +267,7 @@ export const db = {
     write(KEYS.orders, merged);
     if (isFirebaseReady()) {
       firestoreAppendArray('store', 'orders', stripOrderImages(newOrders))
-        .then((remote) => { if (Array.isArray(remote)) write(KEYS.orders, remote); })
+        .then((remote) => { if (Array.isArray(remote)) write(KEYS.orders, unionById(remote, read(KEYS.orders, []))); })
         .catch(() => {});
     }
     return merged;
@@ -334,7 +343,11 @@ export const db = {
   getPayments() {
     return read(KEYS.payments, []);
   },
-  savePayments(p) {
+  savePayments(p, opts) {
+    write(KEYS.payments, p);
+    syncToFirestore(KEYS.payments, p, opts);
+  },
+  upsertPayments(p) {
     write(KEYS.payments, p);
     syncToFirestore(KEYS.payments, p);
   },
@@ -346,7 +359,7 @@ export const db = {
     write(KEYS.payments, merged);
     if (isFirebaseReady()) {
       firestoreAppendArray('store', 'payments', newPayments)
-        .then((remote) => { if (Array.isArray(remote)) write(KEYS.payments, remote); })
+        .then((remote) => { if (Array.isArray(remote)) write(KEYS.payments, unionById(remote, read(KEYS.payments, []))); })
         .catch(() => {});
     }
     return merged;

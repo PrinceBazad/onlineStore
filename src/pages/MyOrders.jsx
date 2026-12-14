@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useData } from '../context/DataContext.jsx';
 import { formatINR, formatDateTime } from '../utils/format.js';
 import { refundState } from '../orderFlow.js';
+import { firstImageForColor } from '../utils/colors.js';
 
 export default function MyOrders() {
   const { user } = useAuth();
@@ -90,7 +91,8 @@ export default function MyOrders() {
                   <div>
                     <ul className="sum-items">
                       {o.items.map((it) => {
-                        const thumb = it.image || (Array.isArray(products) ? products.find((p) => p.id === it.id)?.image : '');
+                        const prod = Array.isArray(products) ? products.find((p) => p.id === it.id) : null;
+                        const thumb = it.image || (prod ? firstImageForColor(prod, it.colorName || it.color) : '');
                         return (
                         <li key={it.id} style={{ alignItems: 'center' }}>
                           {thumb ? (

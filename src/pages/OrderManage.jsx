@@ -7,6 +7,7 @@ import { invoicePdfUrl, downloadInvoicePdf, printInvoicePdf } from '../utils/inv
 import { FLOW, statusMeta, payMeta, nextStatuses, flowStepIndex, ROLE_LABELS, REQUIRED_FIELDS, refundState } from '../orderFlow.js';
 import { bookBookMyDocketShipment, fetchBookMyDocketTrack, cancelBookMyDocketShipment, isBookMyDocketOrder, scansStale } from '../utils/bookmydocket.js';
 import PdfViewer from '../components/PdfViewer.jsx';
+import { firstImageForColor } from '../utils/colors.js';
 
 export default function OrderManage() {
   const { user, isStaff } = useAuth();
@@ -608,7 +609,8 @@ export default function OrderManage() {
                <h3 style={{ marginTop: 16 }}>Items</h3>
                <ul className="order-items">
                  {order.items.map((it, idx) => {
-                   const thumb = it.image || (Array.isArray(products) ? products.find((p) => p.id === it.id)?.image : '');
+                   const prod = Array.isArray(products) ? products.find((p) => p.id === it.id) : null;
+                    const thumb = it.image || (prod ? firstImageForColor(prod, it.colorName || it.color) : '');
                    return (
                    <li key={it.id || idx}>
                      {thumb ? (

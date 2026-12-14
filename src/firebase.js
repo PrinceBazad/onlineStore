@@ -72,29 +72,102 @@ export async function firestoreSet(collection, docId, data) {
   }
 }
 
-// Atomically prepend new items to the array stored in a document's `data`
-// field, keyed by `id`. Firestore transactions serialize concurrent writers,
-// so two orders/payments placed at the same time (different accounts/devices)
-// can no longer overwrite each other — the previous whole-array setDoc write
-// was last-writer-wins and silently dropped the earlier record. Returns the
-// merged array (or null when Firestore is unavailable/failed).
+const arrayWriteQueues = new Map();
+
+function enqueueArrayWrite(key, task) {
+  const tail = arrayWriteQueues.get(key) || Promise.resolve();
+  const run = tail.catch(() => {}).then(task);
+  arrayWriteQueues.set(key, run.catch(() => {}));
+  return run;
+}
+
+function firestoreErrorCode(err) {
+  return String(err?.code || '').split('/').pop().toLowerCase();
+}
+
+const RETRYABLE_FIRESTORE_CODES = new Set([
+  'aborted',
+  'already-exists',
+  'cancelled',
+  'deadline-exceeded',
+  'failed-precondition',
+  'internal',
+  'resource-exhausted',
+  'unavailable',
+  'unknown',
+]);
+
+function isRetryableFirestoreError(err) {
+  const code = firestoreErrorCode(err);
+  if (code) return RETRYABLE_FIRESTORE_CODES.has(code);
+  return /aborted|already exists|deadline|failed-precondition|resource-exhausted|retry|unavailable/i.test(String(err?.message || ''));
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function runArrayTransaction(collection, docId, items, mode) {
+  const ref = doc(db, collection, docId);
+  return runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(ref);
+    const existing = snap.exists() && Array.isArray(snap.data().data) ? snap.data().data : [];
+    let result;
+    if (mode === 'upsert') {
+      const incomingById = new Map(
+        items.filter((i) => i && i.id != null).map((i) => [String(i.id), i])
+      );
+      const existingIds = new Set(
+        existing.filter((i) => i && i.id != null).map((i) => String(i.id))
+      );
+      const fresh = items.filter((i) => i && i.id != null && !existingIds.has(String(i.id)));
+      const idless = items.filter((i) => !i || i.id == null);
+      result = [
+        ...idless,
+        ...fresh,
+        ...existing.map((e) => (e && e.id != null ? incomingById.get(String(e.id)) || e : e)),
+      ];
+    } else {
+      const ids = new Set(items.map((i) => String(i?.id)));
+      result = [...items, ...existing.filter((i) => i && !ids.has(String(i.id)))];
+    }
+    transaction.set(ref, sanitizeForFirestore({ data: result, updatedAt: Date.now() }), { merge: true });
+    return result;
+  }, { maxAttempts: 25 });
+}
+
+async function transactArrayWithRetries(collection, docId, items, mode) {
+  const maxRounds = 8;
+  let lastErr = null;
+  for (let attempt = 0; attempt < maxRounds; attempt += 1) {
+    try {
+      return await runArrayTransaction(collection, docId, items, mode);
+    } catch (err) {
+      lastErr = err;
+      if (!isRetryableFirestoreError(err) || attempt === maxRounds - 1) break;
+      const delay = Math.min(4000, 250 * 2 ** attempt) + Math.random() * 250;
+      console.warn(
+        `[Firestore] ${mode} ${collection}/${docId} attempt ${attempt + 1} failed (${firestoreErrorCode(err) || err?.message}); retrying in ${Math.round(delay)}ms`
+      );
+      await sleep(delay);
+    }
+  }
+  console.warn(`firestore ${mode}Array error:`, lastErr?.message || lastErr);
+  return null;
+}
+
 export async function firestoreAppendArray(collection, docId, newItems) {
   if (!db || !Array.isArray(newItems) || !newItems.length) return null;
-  try {
-    const ref = doc(db, collection, docId);
-    const merged = await runTransaction(db, async (transaction) => {
-      const snap = await transaction.get(ref);
-      const existing = snap.exists() && Array.isArray(snap.data().data) ? snap.data().data : [];
-      const ids = new Set(newItems.map((i) => String(i?.id)));
-      const result = [...newItems, ...existing.filter((i) => i && !ids.has(String(i.id)))];
-      transaction.set(ref, sanitizeForFirestore({ data: result, updatedAt: Date.now() }), { merge: true });
-      return result;
-    });
-    return merged;
-  } catch (err) {
-    console.warn('firestoreAppendArray error:', err.message);
-    return null;
-  }
+  return enqueueArrayWrite(`${collection}/${docId}`, () =>
+    transactArrayWithRetries(collection, docId, newItems, 'append')
+  );
+}
+
+export async function firestoreUpsertArray(collection, docId, items) {
+  if (!db || !Array.isArray(items) || !items.length) return null;
+  return enqueueArrayWrite(`${collection}/${docId}`, () =>
+    transactArrayWithRetries(collection, docId, items, 'upsert')
+  );
 }
 
 export function firestoreListen(collection, docId, callback) {

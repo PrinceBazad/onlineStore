@@ -7,6 +7,7 @@ import { formatINR, formatDateTime } from '../utils/format.js';
 import { refundState } from '../orderFlow.js';
 import { fetchBookMyDocketTrack, isBookMyDocketOrder } from '../utils/bookmydocket.js';
 import { whatsappShareLink } from '../utils/whatsappShare.js';
+import { firstImageForColor } from '../utils/colors.js';
 const ORD_TIMELINE = [
   { status: 'placed', label: 'Order Placed', icon: '📋' },
   { status: 'confirmed', label: 'Confirmed', icon: '✅' },
@@ -443,7 +444,8 @@ export default function OrderStatus() {
               <h3>Items</h3>
               <ul className="sum-items">
                 {order.items.map((it, idx) => {
-                  const thumb = it.image || (Array.isArray(products) ? products.find((p) => p.id === it.id)?.image : '');
+                  const prod = Array.isArray(products) ? products.find((p) => p.id === it.id) : null;
+                  const thumb = it.image || (prod ? firstImageForColor(prod, it.colorName || it.color) : '');
                   return (
                   <li key={it.id || idx} style={{ alignItems: 'center' }}>
                     {thumb ? (

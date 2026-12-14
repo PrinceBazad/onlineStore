@@ -4,6 +4,7 @@ import { useData } from '../context/DataContext.jsx';
 import { formatINR, formatDateTime } from '../utils/format.js';
 import { FLOW, statusMeta, payMeta, nextStatuses, REQUIRED_FIELDS, roleQueueScope, refundState } from '../orderFlow.js';
 import Paginator from './Paginator.jsx';
+import { firstImageForColor } from '../utils/colors.js';
 
 /**
  * Staff orders queue with role-aware workflow guards, payment badges,
@@ -266,7 +267,8 @@ Reason for cancelling (required — the customer sees this):`
                     const first = Array.isArray(o.items) && o.items.length ? o.items[0] : null;
                     // Embedded item images are stripped from the Firestore copy
                     // (size limits) — fall back to the product's current image.
-                    const thumb = first?.image || (first && Array.isArray(products) ? products.find((p) => p.id === first.id)?.image : '');
+                    const prod = first && Array.isArray(products) ? products.find((p) => p.id === first.id) : null;
+                    const thumb = first?.image || (prod ? firstImageForColor(prod, first.colorName || first.color) : '');
                     return thumb ? (
                       <img src={thumb} alt={first.name || 'Product'} style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }} />
                     ) : (
