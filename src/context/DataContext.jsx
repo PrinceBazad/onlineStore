@@ -319,7 +319,7 @@ export function DataProvider({ children }) {
   // ----- payment audit log -----
   // Every payment attempt/callback is recorded here (client-side, since the
   // order book is client-side). Admins see it in Admin → Payments.
-  const logPayment = (entry) => {
+  const logPayment = async (entry) => {
     const e = {
       id: db.uid('PAY-'),
       at: new Date().toISOString(),
@@ -327,8 +327,10 @@ export function DataProvider({ children }) {
     };
     // Append-merge against the freshest stored payments (see db.appendPayments)
     // so simultaneous checkouts from different accounts never drop a record.
-    const next = db.appendPayments([e]);
-    setPayments(next);
+    const pending = db.appendPayments([e]);
+    setPayments(db.getPayments());
+    await pending;
+    setPayments(db.getPayments());
     return e;
   };
 
@@ -367,7 +369,7 @@ export function DataProvider({ children }) {
     }
   };
 
-  const placeOrder = (payload) => {
+  const placeOrder = async (payload) => {
     // Idempotent guard: a repeated submit (double-click, retry, replay) with
     // the same client token returns the SAME order instead of creating a twin.
     // Checked against the freshest stored orders (another tab/device may have
@@ -412,8 +414,8 @@ export function DataProvider({ children }) {
     // so two orders placed at the same time from different accounts/devices
     // both survive — previously each wrote its whole in-memory array and the
     // later write silently overwrote the earlier order in Firestore.
-    const next = db.appendOrders([order]);
-    setOrders(next);
+    const pending = db.appendOrders([order]);
+    setOrders(db.getOrders());
     // Auto-decrement product stock by the ordered quantities.
     adjustStock(order.items, -1);
     if (order.couponCode) markCouponUsed(order.couponCode);
@@ -451,7 +453,14 @@ export function DataProvider({ children }) {
         },
       });
     }
-    return order;
+    try {
+      await pending;
+      setOrders(db.getOrders());
+      return order;
+    } catch (error) {
+      console.error('[orders] order saved locally but Firestore sync failed:', error?.message || error);
+      return { ...order, syncFailed: true };
+    }
   };
 
   // ----- sales -----

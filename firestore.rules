@@ -10,6 +10,8 @@
 //     • read any users/{uid} doc (needed for the "Check UID" preview),
 //     • change ONLY the `role` field on any users/{uid} doc (needed for
 //       Admin → Staff → Save role). All other fields stay protected.
+// - Signed-in customers can append only their own placed orders and paid
+//   payment-log entries; they cannot modify or remove existing records.
 // - Everyone else is denied.
 //
 // IMPORTANT — first admin bootstrap: rules read the admin flag from YOUR OWN
@@ -34,15 +36,67 @@ service cloud.firestore {
         && myUserDoc().role == 'admin';
     }
 
+    function customerOrderCreate() {
+      return signedIn()
+        && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+        && request.resource.data.data is list
+        && request.resource.data.data.size() == 1
+        && request.resource.data.data[0].userId == request.auth.uid
+        && request.resource.data.data[0].status == 'placed';
+    }
+
+    function customerOrderAppend() {
+      let oldOrders = resource.data.data;
+      let newOrders = request.resource.data.data;
+      return signedIn()
+        && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+        && oldOrders is list
+        && newOrders is list
+        && newOrders.size() == oldOrders.size() + 1
+        && newOrders.hasAll(oldOrders)
+        && newOrders[0].userId == request.auth.uid
+        && newOrders[0].status == 'placed';
+    }
+
+    function customerPaymentCreate() {
+      return signedIn()
+        && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+        && request.resource.data.data is list
+        && request.resource.data.data.size() == 1
+        && request.resource.data.data[0].userId == request.auth.uid
+        && request.resource.data.data[0].status == 'paid';
+    }
+
+    function customerPaymentAppend() {
+      let oldPayments = resource.data.data;
+      let newPayments = request.resource.data.data;
+      return signedIn()
+        && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+        && oldPayments is list
+        && newPayments is list
+        && newPayments.size() == oldPayments.size() + 1
+        && newPayments.hasAll(oldPayments)
+        && newPayments[0].userId == request.auth.uid
+        && newPayments[0].status == 'paid';
+    }
+
     // ── Shop data: public storefront data is readable by everyone (guests too);
-    //    signed-in users can also read the rest. Writes stay admin-only.
+    //    signed-in users can also read the rest.
     function isPublicStoreDoc(docId) {
       return docId in ['products', 'settings', 'sales', 'alerts', 'reviews', 'coupons', 'messages'];
     }
 
     match /store/{docId} {
       allow read: if isPublicStoreDoc(docId) || signedIn();
-      allow write: if isAdmin() || (signedIn() && docId == 'reviews');
+      allow create: if isAdmin()
+        || (docId == 'orders' && customerOrderCreate())
+        || (docId == 'payments' && customerPaymentCreate())
+        || (signedIn() && docId == 'reviews');
+      allow update: if isAdmin()
+        || (docId == 'orders' && customerOrderAppend())
+        || (docId == 'payments' && customerPaymentAppend())
+        || (signedIn() && docId == 'reviews');
+      allow delete: if isAdmin() || (signedIn() && docId == 'reviews');
     }
 
     // ── User profiles (doc id = Firebase Auth UID) ──

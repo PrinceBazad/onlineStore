@@ -262,15 +262,15 @@ export const db = {
   // clobbering each other (whole-array last-writer-wins). Returns the merged
   // local array for immediate state updates; the Firestore snapshot listener
   // converges every client to the transaction-merged array afterwards.
-  appendOrders(newOrders) {
+  async appendOrders(newOrders) {
     const merged = unionById(newOrders, read(KEYS.orders, []));
     write(KEYS.orders, merged);
-    if (isFirebaseReady()) {
-      firestoreAppendArray('store', 'orders', stripOrderImages(newOrders))
-        .then((remote) => { if (Array.isArray(remote)) write(KEYS.orders, unionById(remote, read(KEYS.orders, []))); })
-        .catch(() => {});
-    }
-    return merged;
+    if (!isFirebaseReady()) throw new Error('Firebase is unavailable.');
+    const remote = await firestoreAppendArray('store', 'orders', stripOrderImages(newOrders));
+    if (!Array.isArray(remote)) throw new Error('Firestore did not confirm the order sync.');
+    const latest = unionById(remote, read(KEYS.orders, []));
+    write(KEYS.orders, latest);
+    return latest;
   },
 
   getSession() {
@@ -354,15 +354,15 @@ export const db = {
 
   // Append-only write for new payment log entries (same merge-on-write
   // protection as appendOrders — concurrent checkouts must not lose records).
-  appendPayments(newPayments) {
+  async appendPayments(newPayments) {
     const merged = unionById(newPayments, read(KEYS.payments, []));
     write(KEYS.payments, merged);
-    if (isFirebaseReady()) {
-      firestoreAppendArray('store', 'payments', newPayments)
-        .then((remote) => { if (Array.isArray(remote)) write(KEYS.payments, unionById(remote, read(KEYS.payments, []))); })
-        .catch(() => {});
-    }
-    return merged;
+    if (!isFirebaseReady()) throw new Error('Firebase is unavailable.');
+    const remote = await firestoreAppendArray('store', 'payments', newPayments);
+    if (!Array.isArray(remote)) throw new Error('Firestore did not confirm the payment sync.');
+    const latest = unionById(remote, read(KEYS.payments, []));
+    write(KEYS.payments, latest);
+    return latest;
   },
 
   // sales: promotional discounts created by admin

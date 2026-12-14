@@ -361,6 +361,11 @@ body: JSON.stringify({
           <p><strong>Order ID:</strong> {placed.id}</p>
           <p><strong>Payment:</strong> {payText(placed.payment)}</p>
           <p><strong>Total paid:</strong> {formatINR(placed.total)}</p>
+          {placed.syncFailed && (
+            <p className="error">
+              Your payment was received, but we could not sync this order to the store. Please contact support with this order ID and do not pay again.
+            </p>
+          )}
           <div className="pay-methods">
             <button className="btn btn-dark" onClick={() => nav('/')}>Continue shopping</button>
             <button className="btn btn-gold" onClick={() => nav('/track')}>Track order</button>
@@ -392,6 +397,9 @@ body: JSON.stringify({
     try {
     const v = validate();
     if (v) return setErr(v);
+    if (!user?.id) {
+      return setErr('Please sign in before paying so your order can be saved to your account.');
+    }
 
     // Hard stock guard: block the order when any checkout qty exceeds available stock.
     const stockIssue = effCart.find((c) => {
@@ -448,22 +456,29 @@ body: JSON.stringify({
         mode: activeMethod === 'upi' ? 'UPI' : 'Card',
         ref: response.razorpay_payment_id,
       };
-      const order = placeOrder({ ...baseOrder, payment });
-      logPayment({
-        orderId: order.id,
-        amount: total,
-        method: 'online',
-        gateway: 'Razorpay',
-        mode: activeMethod === 'upi' ? 'UPI' : 'Card',
-        status: 'paid',
-        verified: Boolean(response && response._verified),
-        ref: response?.razorpay_payment_id || '',
-        rzOrderId: response?.razorpay_order_id || '',
-        signaturePresent: Boolean(response && response.razorpay_signature),
-      });
+      const order = await placeOrder({ ...baseOrder, payment });
+      let paymentLogFailed = false;
+      try {
+        await logPayment({
+          userId: user.id,
+          orderId: order.id,
+          amount: total,
+          method: 'online',
+          gateway: 'Razorpay',
+          mode: activeMethod === 'upi' ? 'UPI' : 'Card',
+          status: 'paid',
+          verified: Boolean(response && response._verified),
+          ref: response?.razorpay_payment_id || '',
+          rzOrderId: response?.razorpay_order_id || '',
+          signaturePresent: Boolean(response && response.razorpay_signature),
+        });
+      } catch (logError) {
+        console.error('[checkout] payment received but payment log sync failed:', logError?.message || logError);
+        paymentLogFailed = true;
+      }
       if (!buyNowItem) clearCart();
       else sessionStorage.removeItem('buynow_item');
-      setPlaced(order);
+      setPlaced({ ...order, syncFailed: order.syncFailed || paymentLogFailed });
     } catch (ex) {
       const msg = String(ex?.message || '');
       if (/cancel/i.test(msg)) {
@@ -601,6 +616,11 @@ body: JSON.stringify({
           {!canPay
             ? <p className="error">Online payment is temporarily unavailable. Please try again shortly.</p>
             : <p className="ok tiny">Secure online payment via Razorpay (UPI, card, netbanking &amp; wallets).</p>}
+          {!user?.id && (
+            <p className="muted small">
+              Sign in before paying so your order can be saved to your account. <Link to="/login">Sign in</Link>
+            </p>
+          )}
         </section>
       </form>
 
@@ -657,7 +677,7 @@ body: JSON.stringify({
           </div>
 
           {err && <p className="error">{err}</p>}
-          <button form="checkout-form" className="btn btn-gold btn-block" type="submit" disabled={paying || submitting || !activeMethod || !canPay}>
+          <button form="checkout-form" className="btn btn-gold btn-block" type="submit" disabled={paying || submitting || !activeMethod || !canPay || !user?.id}>
             {paying ? 'Processing...' : submitting ? 'Placing order...' : buyNowItem ? 'Pay & buy now' : 'Pay & place order'}
           </button>
         </div>

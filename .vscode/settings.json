@@ -1,0 +1,8 @@
+{
+  "kilo-code.new.autocomplete.enableChatAutocomplete": true,
+  "kilo-code.new.autocomplete.enableSmartInlineTaskKeybinding": true,
+  "kilo-code.new.autocomplete.provider": "kilo",
+  "kilo-code.new.browserAutomation.enabled": true,
+  "kilo-code.new.browserAutomation.headless": true,
+  "kilo-code.new.claudeCodeCompat": false
+}
