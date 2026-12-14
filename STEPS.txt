@@ -1,0 +1,37 @@
+STEPS TO DEPLOY THIS TEMPLATE FOR A NEW CLIENT
+================================================
+
+1. Clone the repo:
+   git clone https://github.com/PrinceBazad/onlineStore.git
+   cd onlineStore
+
+2. Copy environment template:
+   cp .env.example .env
+
+3. Fill in .env values:
+   - VITE_STORE_NAME=Client Store Name
+   - VITE_STORAGE_PREFIX=clientstore   (unique per client)
+   - VITE_APP_ORIGIN=https://clientdomain.com
+   - VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID,
+     VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID,
+     VITE_FIREBASE_APP_ID, VITE_FIREBASE_MEASUREMENT_ID
+     (from your new Firebase project: console.firebase.google.com)
+   - APP_ORIGIN, STORE_NAME, FIREBASE_PROJECT_ID, WHATSAPP_VERIFY_TOKEN
+
+4. Create a new Firebase project for the client and enable Firestore.
+
+5. Install and test locally:
+   npm install
+   npm run dev
+
+6. Deploy (Vercel/Netlify) and add the same env vars in the host dashboard.
+
+7. After deploy, open Admin -> Settings and update:
+   - Store name, logo, tagline
+   - Contact phone, email, address
+   - Razorpay key (test/live)
+   - Shipping rates and thresholds
+
+8. No code changes needed. Only environment variables and admin settings.
+"filePath">
+C:\Users\prince\OneDrive\Desktop\backupecoomerce\laxmiclothhouse-store\STEPS.txt
