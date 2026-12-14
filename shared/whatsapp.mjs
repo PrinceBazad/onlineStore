@@ -62,7 +62,7 @@ const STATUS_WORD = {
   shipped: 'shipped', delivered: 'delivered', cancelled: 'cancelled', refund: 'refund',
 };
 
-function metaTemplatePayload(type, order, toE164) {
+function metaTemplatePayload(type, order, toE164, retryCount) {
   const o = order || {};
   const id = o.id || '';
   const name = o.customerName || 'there';
@@ -108,13 +108,28 @@ function metaTemplatePayload(type, order, toE164) {
     ];
   }
 
-  return {
+  const payload = {
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
     to: toE164,
     type: 'template',
     template,
   };
+
+  // Meta echoes this opaque value in the status webhook, letting a transient
+  // delivery failure be retried without storing the customer's message data.
+  if (type === 'placed' && id) {
+    payload.biz_opaque_callback_data = [
+      'lchwa',
+      'placed',
+      String(retryCount),
+      encodeURIComponent(id),
+      String(Number(o.total) || 0),
+      encodeURIComponent(o.paymentMode || 'online'),
+    ].join(':');
+  }
+
+  return payload;
 }
 
 async function postMetaMessage(payload, label) {
@@ -146,8 +161,8 @@ async function postMetaMessage(payload, label) {
   }
 }
 
-async function sendViaMeta(type, order, phone) {
-  return postMetaMessage(metaTemplatePayload(type, order, phone), type);
+async function sendViaMeta(type, order, phone, retryCount) {
+  return postMetaMessage(metaTemplatePayload(type, order, phone, retryCount), type);
 }
 
 // ── Twilio fallback (kept from the original version) ─────────
@@ -213,7 +228,7 @@ export function renderWhatsApp(type, orderRaw) {
 
 // ── Core send function ───────────────────────────────────────
 
-export async function sendWhatsApp({ to, type, order }) {
+export async function sendWhatsApp({ to, type, order, retryCount = 0 }) {
   const phone = String(to || '').replace(/\D/g, '');
   if (!phone || phone.length < 10) {
     console.log('[whatsapp] FAIL: invalid phone', phone);
@@ -225,7 +240,7 @@ export async function sendWhatsApp({ to, type, order }) {
 
   // Channel 1 — Meta Cloud API when configured.
   if (META_TOKEN && META_PHONE_ID) {
-    return sendViaMeta(type, order, `+${fullPhone}`);
+    return sendViaMeta(type, order, `+${fullPhone}`, retryCount);
   }
 
   // Channel 2 — Twilio fallback.
