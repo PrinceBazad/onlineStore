@@ -31,7 +31,7 @@ const SCAN_MEANINGS = {
 
 export default function OrderStatus() {
   const { user } = useAuth();
-  const { findOrder, canCancel, cancelOrder, postApi } = useData();
+  const { findOrder, canCancel, cancelOrder, postApi, products } = useData();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [query, setQuery] = useState('');
@@ -442,11 +442,13 @@ export default function OrderStatus() {
             <div className="card-box inner">
               <h3>Items</h3>
               <ul className="sum-items">
-                {order.items.map((it, idx) => (
+                {order.items.map((it, idx) => {
+                  const thumb = it.image || (Array.isArray(products) ? products.find((p) => p.id === it.id)?.image : '');
+                  return (
                   <li key={it.id || idx} style={{ alignItems: 'center' }}>
-                    {it.image ? (
+                    {thumb ? (
                       <img
-                        src={it.image}
+                        src={thumb}
                         alt={it.name || 'Product'}
                         style={{ width: 42, height: 42, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }}
                       />
@@ -456,7 +458,8 @@ export default function OrderStatus() {
                     </span>
                     <span>{formatINR(it.price * it.qty)}</span>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
               <div className="sum-lines">
                 <div><span>Total</span><span>{formatINR(order.total)}</span></div>

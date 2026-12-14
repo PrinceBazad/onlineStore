@@ -15,7 +15,7 @@ import Paginator from './Paginator.jsx';
  * get the full board with filter chips.
  */
 export default function OrdersQueue({ orders, role, user, onUpdate, onInvoice, onPackSlip, initialFilter = 'all' }) {
-  const { deleteRecords } = useData();
+  const { deleteRecords, products } = useData();
   const navigate = useNavigate();
   const scope = roleQueueScope(role);
   const [filter, setFilter] = useState(initialFilter && initialFilter !== 'all' ? initialFilter : 'all');
@@ -264,8 +264,11 @@ Reason for cancelling (required — the customer sees this):`
                 <div className="ord-head" style={{ alignItems: 'center', gap: 12 }}>
                   {(() => {
                     const first = Array.isArray(o.items) && o.items.length ? o.items[0] : null;
-                    return first?.image ? (
-                      <img src={first.image} alt={first.name || 'Product'} style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }} />
+                    // Embedded item images are stripped from the Firestore copy
+                    // (size limits) — fall back to the product's current image.
+                    const thumb = first?.image || (first && Array.isArray(products) ? products.find((p) => p.id === first.id)?.image : '');
+                    return thumb ? (
+                      <img src={thumb} alt={first.name || 'Product'} style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }} />
                     ) : (
                       <div style={{ width: 44, height: 44, borderRadius: 6, background: '#f2e8ec', display: 'grid', placeItems: 'center', fontSize: '.65rem', color: '#999', flexShrink: 0 }}>No img</div>
                     );

@@ -4,7 +4,7 @@
 // Syncs to Firebase Firestore for cross-device consistency.
 // ─────────────────────────────────────────────────────────────
 
-import { initFirebase, isFirebaseReady, firestoreSet, firestoreGet, firestoreListen } from './firebase.js';
+import { initFirebase, isFirebaseReady, firestoreSet, firestoreGet, firestoreListen, firestoreAppendArray } from './firebase.js';
 
 const KEYS = {
   users: 'houselaxmicloth_users',
@@ -31,7 +31,37 @@ initFirebase();
 function syncToFirestore(key, data) {
   if (!isFirebaseReady()) return;
   const collection = key.replace('houselaxmicloth_', '');
-  firestoreSet('store', collection, { data, updatedAt: Date.now() });
+  // Orders embed cart-item images, which for uploaded products are large
+  // base64 data URLs. A whole orders document carrying several of those can
+  // exceed Firestore's 1 MiB document limit, making setDoc fail silently —
+  // the order then never reaches other devices/admin even though the payment
+  // log (tiny entries) syncs fine. Strip embedded images from the synced copy
+  // only; localStorage keeps them, and UIs fall back to the product image.
+  const payload = key === KEYS.orders ? stripOrderImages(data) : data;
+  firestoreSet('store', collection, { data: payload, updatedAt: Date.now() });
+}
+
+// Return a copy of the orders array with embedded base64 item images removed
+// (external http(s) image URLs are kept — they are small).
+function stripOrderImages(orders) {
+  if (!Array.isArray(orders)) return orders;
+  return orders.map((o) => {
+    if (!o || !Array.isArray(o.items)) return o;
+    return {
+      ...o,
+      items: o.items.map((it) =>
+        it && typeof it.image === 'string' && it.image.startsWith('data:')
+          ? { ...it, image: '' }
+          : it
+      ),
+    };
+  });
+}
+
+// Union new items (newest first) ahead of existing ones, deduped by id.
+function unionById(newItems, existing) {
+  const ids = new Set((newItems || []).map((i) => String(i?.id)));
+  return [...(newItems || []), ...(existing || []).filter((i) => i && !ids.has(String(i.id)))];
 }
 
 // Listen for Firestore changes and update localStorage
@@ -216,6 +246,24 @@ export const db = {
     syncToFirestore(KEYS.orders, o);
   },
 
+  // Append-only write for newly placed orders: merges against the freshest
+  // stored array (localStorage read + a Firestore transaction) instead of
+  // overwriting with a possibly-stale in-memory snapshot. This stops two
+  // orders placed at the same time from different accounts/devices from
+  // clobbering each other (whole-array last-writer-wins). Returns the merged
+  // local array for immediate state updates; the Firestore snapshot listener
+  // converges every client to the transaction-merged array afterwards.
+  appendOrders(newOrders) {
+    const merged = unionById(newOrders, read(KEYS.orders, []));
+    write(KEYS.orders, merged);
+    if (isFirebaseReady()) {
+      firestoreAppendArray('store', 'orders', stripOrderImages(newOrders))
+        .then((remote) => { if (Array.isArray(remote)) write(KEYS.orders, remote); })
+        .catch(() => {});
+    }
+    return merged;
+  },
+
   getSession() {
     return read(KEYS.session, null);
   },
@@ -289,6 +337,19 @@ export const db = {
   savePayments(p) {
     write(KEYS.payments, p);
     syncToFirestore(KEYS.payments, p);
+  },
+
+  // Append-only write for new payment log entries (same merge-on-write
+  // protection as appendOrders — concurrent checkouts must not lose records).
+  appendPayments(newPayments) {
+    const merged = unionById(newPayments, read(KEYS.payments, []));
+    write(KEYS.payments, merged);
+    if (isFirebaseReady()) {
+      firestoreAppendArray('store', 'payments', newPayments)
+        .then((remote) => { if (Array.isArray(remote)) write(KEYS.payments, remote); })
+        .catch(() => {});
+    }
+    return merged;
   },
 
   // sales: promotional discounts created by admin

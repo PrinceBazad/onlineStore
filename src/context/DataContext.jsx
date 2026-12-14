@@ -325,9 +325,10 @@ export function DataProvider({ children }) {
       at: new Date().toISOString(),
       ...(entry || {}),
     };
-    const next = [e, ...payments];
+    // Append-merge against the freshest stored payments (see db.appendPayments)
+    // so simultaneous checkouts from different accounts never drop a record.
+    const next = db.appendPayments([e]);
     setPayments(next);
-    db.savePayments(next);
     return e;
   };
 
@@ -369,8 +370,12 @@ export function DataProvider({ children }) {
   const placeOrder = (payload) => {
     // Idempotent guard: a repeated submit (double-click, retry, replay) with
     // the same client token returns the SAME order instead of creating a twin.
+    // Checked against the freshest stored orders (another tab/device may have
+    // just written), not only this tab's possibly-stale state.
     if (payload.clientToken) {
-      const existing = orders.find((o) => o.clientToken === payload.clientToken);
+      const existing =
+        db.getOrders().find((o) => o.clientToken === payload.clientToken) ||
+        orders.find((o) => o.clientToken === payload.clientToken);
       if (existing) return existing;
     }
     const order = {
@@ -403,9 +408,12 @@ export function DataProvider({ children }) {
         },
       ],
     };
-    const next = [order, ...orders];
+    // Append-merge against the freshest stored orders (see db.appendOrders)
+    // so two orders placed at the same time from different accounts/devices
+    // both survive — previously each wrote its whole in-memory array and the
+    // later write silently overwrote the earlier order in Firestore.
+    const next = db.appendOrders([order]);
     setOrders(next);
-    db.saveOrders(next);
     // Auto-decrement product stock by the ordered quantities.
     adjustStock(order.items, -1);
     if (order.couponCode) markCouponUsed(order.couponCode);

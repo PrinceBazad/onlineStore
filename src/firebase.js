@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
+import { getFirestore, doc, getDoc, setDoc, onSnapshot, runTransaction } from 'firebase/firestore';
 
 // Firebase configuration - Replace with your own Firebase project credentials
 // Get these from: https://console.firebase.google.com → Project Settings → General → Your apps
@@ -69,6 +69,31 @@ export async function firestoreSet(collection, docId, data) {
   } catch (err) {
     console.warn('firestoreSet error:', err.message);
     return false;
+  }
+}
+
+// Atomically prepend new items to the array stored in a document's `data`
+// field, keyed by `id`. Firestore transactions serialize concurrent writers,
+// so two orders/payments placed at the same time (different accounts/devices)
+// can no longer overwrite each other — the previous whole-array setDoc write
+// was last-writer-wins and silently dropped the earlier record. Returns the
+// merged array (or null when Firestore is unavailable/failed).
+export async function firestoreAppendArray(collection, docId, newItems) {
+  if (!db || !Array.isArray(newItems) || !newItems.length) return null;
+  try {
+    const ref = doc(db, collection, docId);
+    const merged = await runTransaction(db, async (transaction) => {
+      const snap = await transaction.get(ref);
+      const existing = snap.exists() && Array.isArray(snap.data().data) ? snap.data().data : [];
+      const ids = new Set(newItems.map((i) => String(i?.id)));
+      const result = [...newItems, ...existing.filter((i) => i && !ids.has(String(i.id)))];
+      transaction.set(ref, sanitizeForFirestore({ data: result, updatedAt: Date.now() }), { merge: true });
+      return result;
+    });
+    return merged;
+  } catch (err) {
+    console.warn('firestoreAppendArray error:', err.message);
+    return null;
   }
 }
 

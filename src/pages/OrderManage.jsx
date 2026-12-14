@@ -10,7 +10,7 @@ import PdfViewer from '../components/PdfViewer.jsx';
 
 export default function OrderManage() {
   const { user, isStaff } = useAuth();
-  const { orders, updateOrderStatus, addOrderNote, mergeDelhivery, markOrderRefunded, settings } = useData();
+  const { orders, products, updateOrderStatus, addOrderNote, mergeDelhivery, markOrderRefunded, settings } = useData();
   const { id } = useParams();
   const [invoiceOrder, setInvoiceOrder] = useState(null);
   const [tracking, setTracking] = useState({ courier: '', trackingNo: '', open: false, labelUrl: '' });
@@ -607,10 +607,12 @@ export default function OrderManage() {
 
                <h3 style={{ marginTop: 16 }}>Items</h3>
                <ul className="order-items">
-                 {order.items.map((it, idx) => (
+                 {order.items.map((it, idx) => {
+                   const thumb = it.image || (Array.isArray(products) ? products.find((p) => p.id === it.id)?.image : '');
+                   return (
                    <li key={it.id || idx}>
-                     {it.image ? (
-                       <img src={it.image} alt={it.name || 'Product'} />
+                     {thumb ? (
+                       <img src={thumb} alt={it.name || 'Product'} />
                      ) : (
                        <span className="order-item-placeholder" />
                      )}
@@ -620,7 +622,8 @@ export default function OrderManage() {
                      </div>
                      <span className="order-item-total">{formatINR(it.price * it.qty)}</span>
                    </li>
-                 ))}
+                   );
+                 })}
                </ul>
                {(order.discount > 0 || order.couponCode) && (
                  <div className="sum-lines" style={{ marginTop: 8 }}>

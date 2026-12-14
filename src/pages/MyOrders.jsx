@@ -7,7 +7,7 @@ import { refundState } from '../orderFlow.js';
 
 export default function MyOrders() {
   const { user } = useAuth();
-  const { orders, canCancel } = useData();
+  const { orders, canCancel, products } = useData();
   const location = useLocation();
   const justCancelled = location.state?.cancelledOrder;
   const justRefund = location.state?.refundInfo;
@@ -89,11 +89,13 @@ export default function MyOrders() {
                 <div className="ord-body">
                   <div>
                     <ul className="sum-items">
-                      {o.items.map((it) => (
+                      {o.items.map((it) => {
+                        const thumb = it.image || (Array.isArray(products) ? products.find((p) => p.id === it.id)?.image : '');
+                        return (
                         <li key={it.id} style={{ alignItems: 'center' }}>
-                          {it.image ? (
+                          {thumb ? (
                             <img
-                              src={it.image}
+                              src={thumb}
                               alt={it.name || 'Product'}
                               style={{ width: 42, height: 42, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }}
                             />
@@ -103,7 +105,8 @@ export default function MyOrders() {
                           </span>
                           <span>{formatINR(it.price * it.qty)}</span>
                         </li>
-                      ))}
+                        );
+                      })}
                     </ul>
                     <p className="muted">
                       Shipped to {o.shipping?.address}, {o.shipping?.city} — {o.shipping?.pincode}
